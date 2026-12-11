@@ -1,0 +1,9 @@
+{
+  "views": [
+    {"view": "cld", "minModules": 1, "models": ["CLD"], "selectors": {".cld-row": 4}}
+  ],
+  "rust": {"crates": ["wbs-cld"]},
+  "api": [
+    {"path": "/api/cld", "keys": ["enable", "src", "taps", "filled_s"]}
+  ]
+}
