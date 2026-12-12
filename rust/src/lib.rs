@@ -94,6 +94,23 @@ pub fn status() -> Value {
     })
 }
 
+/// The CLD as a device (GET /api/plugins): one input, four outputs. Cheap: the state under its lock.
+pub fn devices() -> Vec<wbs_plugin::Device> {
+    let g = lock(st());
+    let filled = g.written as f64 / g.rate.max(1) as f64;
+    vec![wbs_plugin::Device {
+        id: "cld".into(),
+        label: "CLD".into(),
+        kind: "delay".into(),
+        on: g.enable,
+        writes: TAPS_MIN.iter().map(|m| out_flow_id(*m)).collect(),
+        reads: (!g.src.is_empty()).then(|| g.src.clone()).into_iter().collect(),
+        endpoints: vec!["/api/cld".into()],
+        extra: json!({"channels": g.channels, "rate": g.rate, "filled_s": filled.min(TAPS_MIN[3] as f64 * 60.0).round(),
+            "live": TAPS_MIN.iter().map(|m| g.enable && filled >= *m as f64 * 60.0).collect::<Vec<_>>()}),
+    }]
+}
+
 /// Apply one POST; the reply is the CLD.
 pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
     let mut restart = false;
@@ -399,6 +416,13 @@ pub fn start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn devices_the_one_cld() {
+        let d = devices();
+        assert_eq!(d.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["cld"]);
+        assert_eq!(d[0].writes, ["wbs-cld-15", "wbs-cld-30", "wbs-cld-60", "wbs-cld-120"]);
+    }
 
     #[test]
     fn a_tap_plays_what_was_written_its_delay_ago() {
