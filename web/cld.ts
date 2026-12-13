@@ -7,9 +7,10 @@
  */
 
 import { ShownTimer } from '../../src/modules/visible-loop';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The address of the TAP. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 
 /** One output of the CLD, as GET /api/cld gives it. */
 export interface CldTap { min: number; flow: string; label: string; live: boolean; starts_in_s: number; dbfs: number[] }
