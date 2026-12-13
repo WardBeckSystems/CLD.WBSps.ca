@@ -1,0 +1,149 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cld",
+  "description": "The GET /api/cld reply: the input, ENABLE, how full the line is, each output and the file of the line.\n\nWhy: the CLD face draws from it, and each POST answers with it.",
+  "type": "object",
+  "required": [
+    "channels",
+    "enable",
+    "error",
+    "filled_s",
+    "id",
+    "in_dbfs",
+    "max_s",
+    "rate",
+    "ring",
+    "src",
+    "src_label",
+    "taps"
+  ],
+  "properties": {
+    "id": {
+      "description": "Always CLD.",
+      "type": "string"
+    },
+    "enable": {
+      "description": "ENABLE: the input goes into the line.",
+      "type": "boolean"
+    },
+    "src": {
+      "description": "The MXL flow of the input (\"\" for none).",
+      "type": "string"
+    },
+    "src_label": {
+      "description": "The name of the input, as its sender gives it.",
+      "type": "string"
+    },
+    "channels": {
+      "description": "The width of the input and the outputs.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0.0
+    },
+    "rate": {
+      "description": "The sample rate of the input, Hz (0 before an input).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "filled_s": {
+      "description": "Seconds of audio in the line (up to `max_s`).",
+      "type": "number",
+      "format": "double"
+    },
+    "max_s": {
+      "description": "The longest delay, seconds.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "taps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/CldTap"
+      }
+    },
+    "in_dbfs": {
+      "description": "The peak of each channel of the input, dBFS.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      }
+    },
+    "ring": {
+      "$ref": "#/definitions/Ring"
+    },
+    "error": {
+      "description": "The last error (\"\" for none).",
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "CldTap": {
+      "description": "One output of the CLD. Why: the four output lamps and meters of the face draw from it.",
+      "type": "object",
+      "required": [
+        "dbfs",
+        "flow",
+        "label",
+        "live",
+        "min",
+        "starts_in_s"
+      ],
+      "properties": {
+        "min": {
+          "description": "The delay, minutes (15, 30, 60, 120).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "flow": {
+          "description": "The MXL flow of the output (wbs-cld-<min>).",
+          "type": "string"
+        },
+        "label": {
+          "description": "The name of the output (CLD <min> MIN).",
+          "type": "string"
+        },
+        "live": {
+          "description": "The delay has gone by after ENABLE: the output plays.",
+          "type": "boolean"
+        },
+        "starts_in_s": {
+          "description": "Seconds until the output plays (its whole delay while ENABLE is off).",
+          "type": "number",
+          "format": "double"
+        },
+        "dbfs": {
+          "description": "The peak of each channel of the output, dBFS (−120 for silence).",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
+    },
+    "Ring": {
+      "description": "The delay line on disk. Why: the face tells how much disk the line takes.",
+      "type": "object",
+      "required": [
+        "bytes",
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "description": "The file of the line (cld.ring next to the log).",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "The size of the line, bytes (0 before an input).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    }
+  }
+}

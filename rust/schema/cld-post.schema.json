@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CldPost",
+  "description": "The POST /api/cld body: ENABLE and / or the input. Why: the ENABLE key and the input pick of the face send it.",
+  "type": "object",
+  "properties": {
+    "enable": {
+      "description": "ENABLE on or off. On: the line starts empty.",
+      "type": "boolean"
+    },
+    "src": {
+      "description": "The MXL flow of the input (\"\" for none).",
+      "type": "string"
+    }
+  }
+}

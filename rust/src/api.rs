@@ -7,7 +7,8 @@
 use crate::ring::{ring_frames, ring_path};
 use crate::store::save;
 use crate::worker::run;
-use crate::{out_flow_id, out_label, st, TAPS_MIN};
+use crate::body::{parse, CldPost};
+use crate::{out_flow_id, out_label, st, types, Cld, TAPS_MIN};
 use serde_json::{json, Map, Value};
 use wbs_rackio::lock;
 
@@ -19,24 +20,28 @@ fn db(v: &[f32]) -> Vec<f64> {
 ///
 /// Why: the CLD face draws from this answer, and each POST answers with it.
 pub fn status() -> Value {
-    let g = lock(st());
+    serde_json::to_value(reply(&lock(st()))).unwrap_or(Value::Null)
+}
+
+/// Gives the typed reply of state `g` (types.rs). Why: `status` sends it, and the tests compare it with the old JSON.
+pub(crate) fn reply(g: &Cld) -> types::Cld {
     let rate = g.rate.max(1) as f64;
     let filled = g.written as f64 / rate;
-    let taps: Vec<Value> = TAPS_MIN
+    let taps = TAPS_MIN
         .iter()
         .enumerate()
         .map(|(k, &m)| {
             let d = m as f64 * 60.0;
-            json!({"min": m, "flow": out_flow_id(m), "label": out_label(m), "live": g.enable && filled >= d,
-                   "starts_in_s": if g.enable { (d - filled).max(0.0).round() } else { d }, "dbfs": db(&g.out_peak[k])})
+            types::CldTap { min: m, flow: out_flow_id(m), label: out_label(m), live: g.enable && filled >= d,
+                starts_in_s: if g.enable { (d - filled).max(0.0).round() } else { d }, dbfs: db(&g.out_peak[k]) }
         })
         .collect();
     let bytes = if g.channels > 0 { ring_frames(g.rate.max(1)) * g.channels as u64 * 2 } else { 0 };
-    json!({
-        "id": "CLD", "enable": g.enable, "src": g.src, "src_label": g.src_label, "channels": g.channels, "rate": g.rate,
-        "filled_s": filled.min(TAPS_MIN[3] as f64 * 60.0).round(), "max_s": TAPS_MIN[3] * 60, "taps": taps,
-        "in_dbfs": db(&g.in_peak), "ring": {"path": ring_path().display().to_string(), "bytes": bytes}, "error": g.error,
-    })
+    types::Cld {
+        id: "CLD".into(), enable: g.enable, src: g.src.clone(), src_label: g.src_label.clone(), channels: g.channels, rate: g.rate,
+        filled_s: filled.min(TAPS_MIN[3] as f64 * 60.0).round(), max_s: TAPS_MIN[3] * 60, taps,
+        in_dbfs: db(&g.in_peak), ring: types::Ring { path: ring_path().display().to_string(), bytes }, error: g.error.clone(),
+    }
 }
 
 /// Gives the CLD as a device (GET /api/plugins): one input, four outputs.
@@ -61,32 +66,35 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
 /// Does one POST /api/cld (ENABLE, the source). Starts the worker again on a new source, saves cld.json and answers
 /// with the state.
 ///
-/// Why: the ENABLE key and the input pick of the face come here.
+/// Why: the ENABLE key and the input pick of the face come here. `body::parse` reads the whole body first, so a bad
+/// key changes nothing.
 pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
-    let mut restart = false;
-    {
-        let mut g = lock(st());
-        if let Some(v) = d.get("enable") {
-            let on = v.as_bool().ok_or("enable must be true or false")?;
-            if on != g.enable {
-                g.enable = on;
-                g.written = 0; // On: the line starts empty. Off: nothing plays.
-            }
-        }
-        if let Some(v) = d.get("src") {
-            let s = v.as_str().ok_or("src must be a flow id")?.to_string();
-            if s != g.src {
-                g.src = s;
-                g.src_label.clear();
-                restart = true;
-            }
-        }
-    }
+    let restart = apply(&mut lock(st()), parse(d)?);
     if restart || lock(st()).stop.is_none() {
         run();
     }
     save();
     Ok(status())
+}
+
+/// Applies a typed POST body to state `g`. Gives true when the source changed (the worker must start again).
+///
+/// Why: `post` and the tests share it.
+pub(crate) fn apply(g: &mut Cld, b: CldPost) -> bool {
+    if let Some(on) = b.enable {
+        if on != g.enable {
+            g.enable = on;
+            g.written = 0; // On: the line starts empty. Off: nothing plays.
+        }
+    }
+    match b.src {
+        Some(s) if s != g.src => {
+            g.src = s;
+            g.src_label.clear();
+            true
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]

@@ -24,12 +24,18 @@
 //! ```
 //!
 //! Files: this file holds the state and the flow ids. ring.rs is the delay line on disk. worker.rs is the audio
-//! thread. api.rs answers /api/cld. store.rs keeps cld.json. plugin.rs plugs it all into the Tap.
+//! thread. api.rs answers /api/cld. types.rs and body.rs are the typed reply and POST body (their JSON Schemas in
+//! schema/ give the XTM face its types, XTM.WBSps.ca#22). store.rs keeps cld.json. plugin.rs plugs it all into the
+//! Tap.
 
 mod api;
+#[cfg(test)]
+mod api_tests;
+pub mod body;
 mod plugin;
 mod ring;
 mod store;
+pub mod types;
 mod worker;
 pub use api::{devices, post, status};
 pub use plugin::plug;
