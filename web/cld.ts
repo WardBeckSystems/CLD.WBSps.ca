@@ -12,19 +12,19 @@ import { tapBase } from '../../src/core/tap-base';
 /** The address of the TAP. */
 const DAEMON = tapBase();
 
-/** One output of the CLD, as GET /api/cld gives it. */
-export interface CldTap { min: number; flow: string; label: string; live: boolean; starts_in_s: number; dbfs: number[] }
-/** The state of the CLD, as GET /api/cld gives it. */
-export interface Cld {
-  enable: boolean; src: string; src_label: string; channels: number; rate: number;
-  filled_s: number; max_s: number; taps: CldTap[]; in_dbfs: number[]; error: string;
-}
+/**
+ * The types of GET and POST /api/cld come from the Rust structs of the TAP (rust/src/types.rs and body.rs →
+ * tools/gen-types.mjs of the XTM → api-types.ts). A field renamed in Rust then fails the type check here (#22).
+ */
+export type { Cld, CldTap, Ring, CldPost } from './api-types';
+import type { Cld, CldPost } from './api-types';
 
 /** The delays of the four outputs, minutes. */
 export const MINUTES = [15, 30, 60, 120];
 /** Makes the CLD before the TAP answers: no input, ENABLE off. Why: the face draws before the first answer. */
 export const fresh = (): Cld => ({
-  enable: false, src: '', src_label: '', channels: 0, rate: 0, filled_s: 0, max_s: 7200, in_dbfs: [], error: '',
+  id: 'CLD', enable: false, src: '', src_label: '', channels: 0, rate: 0, filled_s: 0, max_s: 7200, in_dbfs: [], error: '',
+  ring: { path: '', bytes: 0 },
   taps: MINUTES.map((min) => ({ min, flow: `wbs-cld-${min}`, label: `CLD ${min} MIN`, live: false, starts_in_s: min * 60, dbfs: [] })),
 });
 
@@ -60,7 +60,7 @@ class CldState {
   }
 
   /** Sends a change and shows it at once. Why: the ENABLE key and the input pick go through here. */
-  set(change: Partial<Pick<Cld, 'enable' | 'src'>>): void {
+  set(change: CldPost): void {
     if (!this.online) return;
     Object.assign(this.c, change);
     this.shape = '';
