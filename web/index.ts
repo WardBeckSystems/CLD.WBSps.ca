@@ -1,14 +1,19 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The CLD rack (EFFECTS → CLD; user, 2026-12-11: "a new rack with a new module called a CLD … the Crazy long delay.
+ * The CLD rack (EFFECTS → CLD):
+ *
+ *   INPUT    Its screen shows the flow that it delays (green while heard). A click lists the flows.
+ *   ENABLE   The delay line runs. On: it fills from empty. Off: the outputs are silence.
+ *   FILL     How much of the two hours the line holds.
+ *   OUTPUTS  15 · 30 · 60 · 120 MIN: green and live when the line holds that much, else red with the time until then.
+ *
+ * The TAP does the work (rust/ of this repo → /api/cld): the line is a ring on disk, and the outputs are the MXL flows
+ * wbs-cld-<min>.
+ *
+ * Why: the user asked for it (user, 2026-12-11: "a new rack with a new module called a CLD … the Crazy long delay.
  * This device takes in 1 signal and has 4 outputs 15 30 60 and 120 minutes delay outputs", "with an enable").
  *
- *   INPUT    its screen: the flow it delays (green while heard); a click lists the flows
- *   ENABLE   the delay line runs: on, it fills from empty; off, the outputs are silence
- *   FILL     how much of the two hours the line holds
- *   OUTPUTS  15 · 30 · 60 · 120 MIN: green and live once the line holds that long, red with the time to go before
- *
- * The TAP does it (this repo's rust/ → /api/cld): the line is a ring on disk, the outputs MXL flows wbs-cld-<min>.
+ * Used by: src/app.ts (CldView).
  */
 
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
@@ -17,15 +22,17 @@ import { openDotMenu, dotMenuOpenFrom, closeDotMenu, type DotChoice } from '../.
 import { racks } from '../../src/audio/engine/racks';
 import { cld } from './cld';
 
+/** Escapes text for HTML. */
 const esc = (v: unknown): string =>
   String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-/** 754 s → "12:34", 4000 s → "1:06:40" */
+/** Gives a time in s as a clock: 754 s → "12:34", 4000 s → "1:06:40". */
 const clock = (s: number): string => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
   const p = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`;
 };
 
+/** Draws the CLD module: INPUT, ENABLE, FILL and the four outputs. */
 function moduleHtml(): string {
   const c = cld.c;
   const on = cld.online;
@@ -54,16 +61,18 @@ function moduleHtml(): string {
     <div class="wbs-mod-grp cld-outs${idle}" data-title="OUTPUTS">${outs}</div>
   </section>`;
 }
-/** the fill gauge's marks at the four outputs (of 120 minutes) */
+/** The marks of the FILL gauge at the four outputs (of 120 minutes). */
 const MARKS = [15, 30, 60, 120].map((m) => `<b style="bottom:${(m / 120 * 100).toFixed(1)}%"></b>`).join('');
 
+/** The CLD view: draws the module and handles the input pick and ENABLE. Why: src/app.ts builds each view through one class with `build()`. */
 export class CldView {
   constructor(private el: HTMLElement) {}
 
+  /** Draws the module and adds the listeners and the API hover cards. */
   build(): this {
     cld.onChange(() => this.render());
     cld.watch(this.el);
-    racks.watch(this.el); // the flows for INPUT
+    racks.watch(this.el); // The flows for INPUT.
     this.render();
     this.el.addEventListener('click', (e) => this.click(e));
     this.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).matches('[data-cld-src]')) this.click(e); });
@@ -71,11 +80,13 @@ export class CldView {
     return this;
   }
 
+  /** Draws the module again, but not while the flow list is open. */
   private render(): void {
     if (document.querySelector('.dm-menu')) return;
     this.el.innerHTML = `<div class="wbs-bay ir-bay cld-bay">${moduleHtml()}</div>`;
   }
 
+  /** Handles a click: the INPUT screen opens the flow list; ENABLE switches the line. */
   private click(e: Event): void {
     const t = e.target as HTMLElement;
     const src = t.closest<HTMLElement>('[data-cld-src]');
@@ -92,6 +103,7 @@ export class CldView {
     if (t.closest('[data-cld-enable]')) cld.set({ enable: !cld.c.enable });
   }
 
+  /** Gives the Audio Tap call of a CLD control, for the card that a resting pointer opens (src/app/api-hover.ts). */
   private apiOf(el: Element): ApiTarget | null {
     if (!this.el.contains(el)) return null;
     const h = el as HTMLElement;
