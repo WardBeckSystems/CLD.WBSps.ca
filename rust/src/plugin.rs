@@ -54,10 +54,11 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     use wbs_plugin::path::Hop;
     let min: u32 = flow.strip_prefix("wbs-cld-")?.parse().ok()?;
     let st = crate::status();
-    Some(Hop::new().flow(st["src"].as_str().unwrap_or("")).step(format!(
-        "CLD: {min} minutes late{}",
-        if st["enable"].as_bool().unwrap_or(false) { "" } else { " (ENABLE off: silence)" }
-    )))
+    let src = st["src"].as_str().unwrap_or("");
+    let enable = st["enable"].as_bool().unwrap_or(false);
+    let h = Hop::new().flow(src).step(format!("CLD: {min} minutes late{}", if enable { "" } else { " (ENABLE off: silence)" }));
+    // No input, or ENABLE off: the delay carries silence by design (idle on the signal map, XTM #25).
+    Some(if src.is_empty() || !enable { h.idle() } else { h })
 }
 
 /// Gives the parameters of the CLD for the registry: cld/….
