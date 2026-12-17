@@ -16,7 +16,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | Check | What it checks |
 |---|---|
 | Links | Each link in the Markdown and HTML of this repo goes to a file that git tracks, and each `#anchor` goes to a heading. |
-| `cargo test -p wbs-cld` (in the checkout of the Audio Tap) | The delay line plays what was written its delay before, across the wrap. The line holds 2 h + 1 s. With no input, the silence keeps the pace of the clock (no underruns). The flow ids. The device (the one CLD with its four outputs). |
+| `cargo test -p wbs-cld` (in the checkout of the Audio Tap) | The delay line plays what was written its delay before, across the wrap. The line holds 2 h + 1 s. With no input, the silence keeps the pace of the clock (no underruns). The delay stays exact to the frame when the input goes, stands still and comes back. The flow ids. The device (the one CLD with its four outputs). |
 | The XTM, headless, on EFFECTS → CLD | Min. 1 module. M423C shows. 4 `.cld-row` items. No part is outside its module. No script error. |
 | `GET /api/cld` (only when the Tap answers on :8467) | Status 200, JSON with the keys `enable`, `src`, `taps` and `filled_s` |
 

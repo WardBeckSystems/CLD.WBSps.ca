@@ -66,6 +66,7 @@ card, LOGIC) are `cld/enable` and `cld/src`.
 | `web/cld.css` | The look of the module |
 | `rust/src/lib.rs` | The crate root: the state, the flow ids, `start` |
 | `rust/src/ring.rs` | The delay line on disk (`cld.ring`) and the block that each output plays |
+| `rust/src/line_clock.rs` | The clock of the line: one frame of the line for each frame of the media clock, with and without an input |
 | `rust/src/worker.rs` | The audio thread: reads the input, writes the line, writes the four outputs |
 | `rust/src/api.rs` | GET and POST /api/cld, and the device |
 | `rust/src/store.rs` | `cld.json`: save |
