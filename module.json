@@ -1,0 +1,21 @@
+{
+  "modules": [
+    {
+      "model": "CLD",
+      "name": "Crazy Long Delay",
+      "does": "DELAYS OF 15, 30, 60 AND 120 MINUTES",
+      "view": "cld",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/CLD.WBSps.ca", "path": "rust/src", "crate": "wbs-cld" },
+      "engine": { "plugin": "cld", "device": "cld" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PICK the source at INPUT.",
+        "PUSH ENABLE to start the delay.",
+        "WATCH FILL rise as the line fills.",
+        "WATCH 15 MIN turn green. That output plays."
+      ]
+    }
+  ]
+}
