@@ -73,7 +73,7 @@ Rest the pointer on a control to see its API call. Without the Tap, the module i
 | M423C | in | the audio that you pick on the face | – | – |
 | M423C | out | `wbs-cld-<n>` | 2 | 48000 Hz |
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `cld/enable` is `GetCldEnable` and `SetCldEnable`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `cld/enable` is `GetCldEnable` and `SetCldEnable`; by OSC, the address `/cld/enable`.
 <!-- /made:io -->
 
 ## API
