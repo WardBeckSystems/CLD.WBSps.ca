@@ -26,6 +26,14 @@ One input, four outputs: the input **15, 30, 60 and 120 minutes** late, with an 
 <img src="docs/bucket.png" alt="The whole bucket: CLD in the XTM" width="100%">
 <!-- /made:bucket -->
 
+## Its board
+
+<!-- made:board -->
+Hold the model number M423C for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
 ## How to use
 
 <!-- made:use -->
