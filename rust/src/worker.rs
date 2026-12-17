@@ -10,7 +10,7 @@ use crate::{out_flow_id, out_label, st, TAPS_MIN};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use wbs_mxl::{engine, MxlFlow};
+use wbs_mxl::{engine, media_now, ClockedWriter, MxlFlow};
 use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
 
 /// Starts the worker again: stops the old thread and starts a new one.
@@ -62,6 +62,23 @@ fn open_outs(ch: usize, rate: u32) {
     g.rate = rate;
     g.out_peak = Default::default();
 }
+
+/// Gives the number of frames of silence that are due at media-clock sample `now`, max. MAX_BLOCK, and moves `clock`
+/// past them.
+///
+/// Why: with no input, the clock is the only pace. The time since the last pass, cut to whole frames, lost part of a
+/// frame on each pass (about 0.7 %): each 7 s the outputs were 50 ms behind and counted an underrun. `clock` counts
+/// from one place, so nothing gets lost.
+fn silence_due(clock: &mut ClockedWriter, now: u64, rate: u32) -> usize {
+    let due = clock.due(now, rate);
+    let n = due.min(MAX_BLOCK);
+    if n > 0 {
+        // The end of this block on the clock: `now`, or before it when the block was cut to MAX_BLOCK.
+        clock.place(now - (due - n) as u64, n, rate);
+    }
+    n
+}
+
 /// The loop of the CLD until `stop`: opens the input (again each second while it is missing), reads a block (or
 /// silence on the clock), reads the four taps, writes the block into the line while ENABLE is on, and writes the
 /// outputs.
@@ -72,7 +89,7 @@ fn worker(stop: &AtomicBool) {
     let mut r: Option<Reader> = None;
     let mut cursor = 0usize;
     let mut tries = Instant::now() - Duration::from_secs(10);
-    let mut quiet = Instant::now();
+    let mut quiet = ClockedWriter::default();
     let mut ring: Option<Ring> = None;
     while !stop.load(Ordering::Acquire) {
         // Open the input (again), each second.
@@ -115,17 +132,16 @@ fn worker(stop: &AtomicBool) {
                 }
                 let c = x.read(cursor, a);
                 cursor = (cursor + a) % len;
-                quiet = Instant::now();
+                quiet = ClockedWriter::default(); // The input is the pace. Silence starts again at the clock's now.
                 c
             }
             None => {
                 let (ch, rate) = { let g = lock(st()); (g.channels.max(1), g.rate.max(1)) };
-                let n = ((rate as f64 * quiet.elapsed().as_secs_f64()) as usize).min(MAX_BLOCK);
+                let n = silence_due(&mut quiet, media_now(rate), rate);
                 if n == 0 {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
-                quiet = Instant::now();
                 vec![vec![0.0f32; n]; ch]
             }
         };
@@ -167,5 +183,32 @@ fn worker(stop: &AtomicBool) {
             wbs_mxl::write_planar(f, b);
         }
         std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Why: on the live Tap, the idle CLD counted about 13,500 underruns a day (2026-12-17).
+    #[test]
+    fn silence_keeps_the_pace_of_the_clock() {
+        for rate in [44_100u32, 48_000, 96_000] {
+            let mut clock = ClockedWriter::default();
+            let (t0, mut t, mut sum) = (1_800_000_000_000_000_000u128, 0u128, 0u64);
+            let at = |t: u128| ((t0 + t) * rate as u128 / 1_000_000_000) as u64;
+            // 60 s of passes of 2 … 5 ms, none a whole number of frames.
+            for pass in 0.. {
+                sum += silence_due(&mut clock, at(t), rate) as u64;
+                let gone = at(t) - at(0);
+                // The first pass gives 5 ms; from then on, each frame of the clock one time.
+                assert_eq!(sum, gone + rate as u64 / 200, "{rate} Hz, {} ms", t / 1_000_000);
+                if t > 60_000_000_000 {
+                    break;
+                }
+                t += 2_061_337 + (pass % 4) * 1_000_003;
+            }
+            assert_eq!(clock.slips, 0);
+        }
     }
 }
