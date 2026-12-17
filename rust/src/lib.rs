@@ -23,8 +23,8 @@
 //! POST /api/cld {enable?, src?}    src: an MXL flow id ("" nothing). Kept in cld.json beside the log.
 //! ```
 //!
-//! Files: this file holds the state and the flow ids. ring.rs is the delay line on disk. worker.rs is the audio
-//! thread. api.rs answers /api/cld. types.rs and body.rs are the typed reply and POST body (their JSON Schemas in
+//! Files: this file holds the state and the flow ids. ring.rs is the delay line on disk. line_clock.rs is its
+//! clock. worker.rs is the audio thread. api.rs answers /api/cld. types.rs and body.rs are the typed reply and POST body (their JSON Schemas in
 //! schema/ give the XTM face its types, XTM.WBSps.ca#22). store.rs keeps cld.json. plugin.rs plugs it all into the
 //! Tap.
 
@@ -32,6 +32,7 @@ mod api;
 #[cfg(test)]
 mod api_tests;
 pub mod body;
+mod line_clock;
 mod plugin;
 mod ring;
 mod store;
@@ -71,6 +72,8 @@ struct Cld {
     rate: u32,
     /// The frames written after ENABLE (the write head of the line, before the wrap).
     written: u64,
+    /// Where the line is on the media clock (line_clock.rs).
+    clock: line_clock::LineClock,
     outs: Vec<Arc<MxlFlow>>,
     in_peak: Vec<f32>,
     out_peak: [Vec<f32>; 4],

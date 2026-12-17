@@ -5,13 +5,17 @@
 //! Why a separate file: the audio thread is one job, apart from the API, the line format and the saved state. Used
 //! by: lib.rs (`start`), api.rs (`run` after a new source).
 
+use crate::line_clock::{LineClock, Pass};
 use crate::ring::{ring_frames, tap_block, Ring};
 use crate::{out_flow_id, out_label, st, TAPS_MIN};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use wbs_mxl::{engine, media_now, ClockedWriter, MxlFlow};
+use wbs_mxl::{engine, media_now, MxlFlow};
 use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
+
+/// The worker that runs holds this. Why: the worker of a new source goes on in the same line, where the old one stopped.
+static WORKING: Mutex<()> = Mutex::new(());
 
 /// Starts the worker again: stops the old thread and starts a new one.
 ///
@@ -23,7 +27,10 @@ pub(crate) fn run() {
     }
     let stop = Arc::new(AtomicBool::new(false));
     lock(st()).stop = Some(stop.clone());
-    std::thread::Builder::new().name("cld".into()).spawn(move || worker(&stop)).ok();
+    std::thread::Builder::new().name("cld".into()).spawn(move || {
+        let _one = lock(&WORKING);
+        worker(&stop);
+    }).ok();
 }
 
 /// Makes the four outputs at this width and rate (silence until something is written). A new width or rate empties
@@ -58,38 +65,24 @@ fn open_outs(ch: usize, rate: u32) {
     if g.channels != ch || g.rate != rate {
         g.written = 0;
     }
+    if g.rate != rate {
+        g.clock = LineClock::default();
+    }
     g.channels = ch;
     g.rate = rate;
     g.out_peak = Default::default();
 }
 
-/// Gives the number of frames of silence that are due at media-clock sample `now`, max. MAX_BLOCK, and moves `clock`
-/// past them.
-///
-/// Why: with no input, the clock is the only pace. The time since the last pass, cut to whole frames, lost part of a
-/// frame on each pass (about 0.7 %): each 7 s the outputs were 50 ms behind and counted an underrun. `clock` counts
-/// from one place, so nothing gets lost.
-fn silence_due(clock: &mut ClockedWriter, now: u64, rate: u32) -> usize {
-    let due = clock.due(now, rate);
-    let n = due.min(MAX_BLOCK);
-    if n > 0 {
-        // The end of this block on the clock: `now`, or before it when the block was cut to MAX_BLOCK.
-        clock.place(now - (due - n) as u64, n, rate);
-    }
-    n
-}
-
-/// The loop of the CLD until `stop`: opens the input (again each second while it is missing), reads a block (or
-/// silence on the clock), reads the four taps, writes the block into the line while ENABLE is on, and writes the
+/// The loop of the CLD until `stop`: opens the input (again each second while it is missing or stands still), reads a
+/// block (or silence, line_clock.rs), reads the four taps, writes the block into the line while ENABLE is on, and writes the
 /// outputs.
 ///
-/// Why: the line must run on even when the input is gone.
+/// Why: the line must run on even when the input is gone, with one frame for each frame of the clock.
 fn worker(stop: &AtomicBool) {
     let src = lock(st()).src.clone();
     let mut r: Option<Reader> = None;
     let mut cursor = 0usize;
     let mut tries = Instant::now() - Duration::from_secs(10);
-    let mut quiet = ClockedWriter::default();
     let mut ring: Option<Ring> = None;
     while !stop.load(Ordering::Acquire) {
         // Open the input (again), each second.
@@ -113,40 +106,61 @@ fn worker(stop: &AtomicBool) {
         if lock(st()).outs.is_empty() {
             open_outs(2, 48000);
         }
-        // The block: the new frames of the input, or silence on the clock while it has none (the line runs on).
-        let block: Vec<Vec<f32>> = match &r {
-            Some(x) => {
-                let Some(head) = x.head() else {
-                    r = None;
-                    continue;
-                };
+        // The new frames of the input (None: no input), then the time, then what is due.
+        let mut avail = None;
+        if let Some(x) = &r {
+            match x.head() {
+                Some(head) => {
+                    let len = x.len().max(1);
+                    let a = (head + len - cursor) % len;
+                    if a > MAX_BLOCK {
+                        cursor = (head + len - MAX_BLOCK) % len;
+                    }
+                    avail = Some(a.min(MAX_BLOCK));
+                }
+                None => r = None,
+            }
+        }
+        let (enable, ch, rate, w, outs, mut clock) = { let g = lock(st()); (g.enable, g.channels.max(1), g.rate.max(1), g.written, g.outs.clone(), g.clock.clone()) };
+        let now = media_now(rate);
+        clock.look(now, Instant::now(), rate);
+        // After a gap longer than the line (the Tap slept), nothing in it is of use: it starts empty.
+        let lost = clock.behind(now) > ring_frames(rate);
+        if lost {
+            clock.jump(now);
+        }
+        let pass = clock.pass(now, avail, rate);
+        let (block, more) = match (&pass, &r) {
+            (Pass::Input { skip, n }, Some(x)) => {
                 let len = x.len().max(1);
-                let mut a = (head + len - cursor) % len;
-                if a > MAX_BLOCK {
-                    cursor = (head + len - MAX_BLOCK) % len;
-                    a = MAX_BLOCK;
-                }
-                if a == 0 {
-                    std::thread::sleep(Duration::from_millis(5));
-                    continue;
-                }
-                let c = x.read(cursor, a);
-                cursor = (cursor + a) % len;
-                quiet = ClockedWriter::default(); // The input is the pace. Silence starts again at the clock's now.
-                c
+                let from = (cursor + skip) % len;
+                cursor = (from + n) % len;
+                let mut c = x.read(from, *n);
+                c.resize(ch, Vec::new()); // A flow that closed under the read gives no channels: silence.
+                c.iter_mut().for_each(|c| c.resize(*n, 0.0));
+                (c, false)
             }
-            None => {
-                let (ch, rate) = { let g = lock(st()); (g.channels.max(1), g.rate.max(1)) };
-                let n = silence_due(&mut quiet, media_now(rate), rate);
-                if n == 0 {
-                    std::thread::sleep(Duration::from_millis(5));
-                    continue;
-                }
-                vec![vec![0.0f32; n]; ch]
-            }
+            (Pass::Silence { n, more }, _) => (vec![vec![0.0f32; *n]; ch], *more),
+            _ => (Vec::new(), false),
         };
+        clock.done(&pass);
+        // An input that stands still is opened again each second. Why: a flow that was made again has a new ring.
+        if matches!(pass, Pass::Silence { .. }) && avail == Some(0) && tries.elapsed() >= Duration::from_secs(1) {
+            r = None;
+        }
         let n = block.first().map_or(0, Vec::len);
-        let (enable, ch, rate, w, outs) = { let g = lock(st()); (g.enable, g.channels.max(1), g.rate.max(1), g.written, g.outs.clone()) };
+        {
+            let mut g = lock(st());
+            g.clock = clock;
+            if lost {
+                g.written = 0;
+            }
+        }
+        if n == 0 {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        let w = if lost { 0 } else { w };
         let mut played: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; n]; ch]; 4];
         if enable {
             if ring.as_ref().is_none_or(|x| x.ch != ch || x.frames != ring_frames(rate)) {
@@ -156,8 +170,8 @@ fn worker(stop: &AtomicBool) {
                 }
             }
             if let Some(line) = &ring {
-                // Read the four taps before this block is written over the oldest frames.
-                for (k, &m) in TAPS_MIN.iter().enumerate() {
+                // Read the four taps before this block is written over the oldest frames (not while the line catches up).
+                for (k, &m) in TAPS_MIN.iter().enumerate().filter(|_| !more) {
                     match tap_block(line, w, n, m as u64 * 60 * rate as u64) {
                         Ok(b) => played[k] = b,
                         Err(e) => lock(st()).error = format!("the delay line: {e}"),
@@ -166,10 +180,18 @@ fn worker(stop: &AtomicBool) {
                 if let Err(e) = line.write(w, &block, n) {
                     lock(st()).error = format!("the delay line: {e}");
                 }
-                lock(st()).written = w + n as u64;
+                // (ENABLE came off or on in this pass: the line starts empty, so keep its 0)
+                let mut g = lock(st());
+                if g.written == w {
+                    g.written = w + n as u64;
+                }
             }
         } else {
             ring = None; // Off: the file is closed (it stays on disk, sparse).
+        }
+        // The line catches up with the clock: the time of these frames is gone, so they are not for the outputs.
+        if more {
+            continue;
         }
         {
             let mut g = lock(st());
@@ -183,32 +205,5 @@ fn worker(stop: &AtomicBool) {
             wbs_mxl::write_planar(f, b);
         }
         std::thread::sleep(Duration::from_millis(2));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Why: on the live Tap, the idle CLD counted about 13,500 underruns a day (2026-12-17).
-    #[test]
-    fn silence_keeps_the_pace_of_the_clock() {
-        for rate in [44_100u32, 48_000, 96_000] {
-            let mut clock = ClockedWriter::default();
-            let (t0, mut t, mut sum) = (1_800_000_000_000_000_000u128, 0u128, 0u64);
-            let at = |t: u128| ((t0 + t) * rate as u128 / 1_000_000_000) as u64;
-            // 60 s of passes of 2 … 5 ms, none a whole number of frames.
-            for pass in 0.. {
-                sum += silence_due(&mut clock, at(t), rate) as u64;
-                let gone = at(t) - at(0);
-                // The first pass gives 5 ms; from then on, each frame of the clock one time.
-                assert_eq!(sum, gone + rate as u64 / 200, "{rate} Hz, {} ms", t / 1_000_000);
-                if t > 60_000_000_000 {
-                    break;
-                }
-                t += 2_061_337 + (pass % 4) * 1_000_003;
-            }
-            assert_eq!(clock.slips, 0);
-        }
     }
 }
