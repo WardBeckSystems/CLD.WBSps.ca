@@ -52,7 +52,7 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     let filled = g.written as f64 / g.rate.max(1) as f64;
     vec![wbs_plugin::Device {
         id: "cld".into(),
-        label: "CLD".into(),
+        label: "M423C".into(),
         kind: "delay".into(),
         on: g.enable,
         writes: TAPS_MIN.iter().map(|m| out_flow_id(*m)).collect(),

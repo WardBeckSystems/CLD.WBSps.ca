@@ -20,7 +20,7 @@ pub struct CldTap {
     pub min: u32,
     /// The MXL flow of the output (wbs-cld-<min>).
     pub flow: String,
-    /// The name of the output (CLD <min> MIN).
+    /// The name of the output (M423C <min> MIN).
     pub label: String,
     /// The delay has gone by after ENABLE: the output plays.
     pub live: bool,

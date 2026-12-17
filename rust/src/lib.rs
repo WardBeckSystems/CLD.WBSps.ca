@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The CLD, the Crazy Long Delay (the EFFECTS → CLD rack of the XTM).
+//! The M423C (CLD), the Crazy Long Delay (the EFFECTS → CLD rack of the XTM).
 //!
 //! The user request (user, 2026-12-11): "a new module called a CLD … the Crazy long delay. This device takes in 1
 //! signal and has 4 outputs 15 30 60 and 120 minutes delay outputs", "with an enable".
@@ -53,9 +53,9 @@ pub const TAPS_MIN: [u32; 4] = [15, 30, 60, 120];
 pub fn out_flow_id(min: u32) -> String {
     format!("wbs-cld-{min}")
 }
-/// Gives the label of the output with delay `min`: "CLD <min> MIN".
+/// Gives the label of the output with delay `min`: "M423C <min> MIN".
 fn out_label(min: u32) -> String {
-    format!("CLD {min} MIN")
+    format!("M423C {min} MIN")
 }
 
 /// The state of the CLD: the source, ENABLE, the format, the write head, the outputs, the peaks, the error and the

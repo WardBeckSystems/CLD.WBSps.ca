@@ -1,4 +1,4 @@
-# Test: CLD
+# Test: M423C (CLD)
 
 One input, four outputs 15, 30, 60 and 120 minutes late, with an ENABLE.
 
@@ -16,8 +16,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | Check | What it checks |
 |---|---|
 | Links | Each link in the Markdown and HTML of this repo goes to a file that git tracks, and each `#anchor` goes to a heading. |
-| `cargo test -p wbs-cld` (in the checkout of the Audio Tap) | The delay line plays what was written its delay before, across the wrap. The line holds 2 h + 1 s. The flow ids. The device (the one CLD with its four outputs). |
-| The XTM, headless, on EFFECTS → CLD | Min. 1 module. CLD shows. 4 `.cld-row` items. No part is outside its module. No script error. |
+| `cargo test -p wbs-cld` (in the checkout of the Audio Tap) | The delay line plays what was written its delay before, across the wrap. The line holds 2 h + 1 s. With no input, the silence keeps the pace of the clock (no underruns). The flow ids. The device (the one CLD with its four outputs). |
+| The XTM, headless, on EFFECTS → CLD | Min. 1 module. M423C shows. 4 `.cld-row` items. No part is outside its module. No script error. |
 | `GET /api/cld` (only when the Tap answers on :8467) | Status 200, JSON with the keys `enable`, `src`, `taps` and `filled_s` |
 
 Exit 0: each check passed or was skipped. On a failure, the reason is below the summary table. The screenshot is in

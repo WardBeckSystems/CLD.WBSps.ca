@@ -42,7 +42,7 @@ export interface CldTap {
   min: number;
   /** The MXL flow of the output (wbs-cld-<min>). */
   flow: string;
-  /** The name of the output (CLD <min> MIN). */
+  /** The name of the output (M423C <min> MIN). */
   label: string;
   /** The delay has gone by after ENABLE: the output plays. */
   live: boolean;

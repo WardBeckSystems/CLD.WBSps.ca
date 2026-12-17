@@ -1,6 +1,6 @@
 {
   "views": [
-    {"view": "cld", "minModules": 1, "models": ["CLD"], "selectors": {".cld-row": 4}}
+    {"view": "cld", "minModules": 1, "models": ["M423C"], "selectors": {".cld-row": 4}}
   ],
   "rust": {"crates": ["wbs-cld"]},
   "api": [

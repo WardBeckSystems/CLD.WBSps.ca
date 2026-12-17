@@ -56,7 +56,7 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     let st = crate::status();
     let src = st["src"].as_str().unwrap_or("");
     let enable = st["enable"].as_bool().unwrap_or(false);
-    let h = Hop::new().flow(src).step(format!("CLD: {min} minutes late{}", if enable { "" } else { " (ENABLE off: silence)" }));
+    let h = Hop::new().flow(src).step(format!("M423C: {min} minutes late{}", if enable { "" } else { " (ENABLE off: silence)" }));
     // No input, or ENABLE off: the delay carries silence by design (idle on the signal map, XTM #25).
     Some(if src.is_empty() || !enable { h.idle() } else { h })
 }
@@ -69,7 +69,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     const M: &str = "cld";
     const A: &str = "/api/cld";
     vec![
-        Param::boolean(M, "cld/enable", "CLD · ENABLE").read(A, "/enable").write(A, r#"{"enable": $v}"#).on_air(),
-        Param::text(M, "cld/src", "CLD · INPUT").read(A, "/src").write(A, r#"{"src": $v}"#).on_air(),
+        Param::boolean(M, "cld/enable", "M423C · ENABLE").read(A, "/enable").write(A, r#"{"enable": $v}"#).on_air(),
+        Param::text(M, "cld/src", "M423C · INPUT").read(A, "/src").write(A, r#"{"src": $v}"#).on_air(),
     ]
 }

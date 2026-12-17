@@ -25,7 +25,7 @@ export const MINUTES = [15, 30, 60, 120];
 export const fresh = (): Cld => ({
   id: 'CLD', enable: false, src: '', src_label: '', channels: 0, rate: 0, filled_s: 0, max_s: 7200, in_dbfs: [], error: '',
   ring: { path: '', bytes: 0 },
-  taps: MINUTES.map((min) => ({ min, flow: `wbs-cld-${min}`, label: `CLD ${min} MIN`, live: false, starts_in_s: min * 60, dbfs: [] })),
+  taps: MINUTES.map((min) => ({ min, flow: `wbs-cld-${min}`, label: `M423C ${min} MIN`, live: false, starts_in_s: min * 60, dbfs: [] })),
 });
 
 /** The poller and sender of /api/cld. Why: one client keeps one state for the view. */

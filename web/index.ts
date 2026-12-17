@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The CLD rack (EFFECTS → CLD):
+ * The CLD rack (EFFECTS → CLD), model number M423C:
  *
  *   INPUT    Its screen shows the flow that it delays (green while heard). A click lists the flows.
  *   ENABLE   The delay line runs. On: it fills from empty. Off: the outputs are silence.
@@ -46,8 +46,8 @@ function moduleHtml(): string {
     const why = !c.enable ? 'ENABLE is off: silence' : t.live ? `live, ${t.min} minutes late (${t.flow})` : `starts in ${clock(t.starts_in_s)} (${t.flow})`;
     return `<div class="cld-row" title="${esc(`${t.label}: ${why}`)}"><i class="cld-lamp${t.live ? ' lit' : ''}"></i>${dotName(txt, 7, '', t.live ? 'green' : 'red')}</div>`;
   }).join('');
-  return `<section class="wbs-mod ir-mod cld-mod" data-rack-units="1" aria-label="CLD Crazy Long Delay">
-    <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>CLD</span></div>
+  return `<section class="wbs-mod ir-mod cld-mod" data-rack-units="1" aria-label="M423C Crazy Long Delay">
+    <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M423C</span></div>
     <div class="wbs-mod-does">Crazy Long Delay</div>
     <div class="wbs-mod-grp${idle}" data-title="INPUT">
       <span class="cld-src" data-cld-src role="button" tabindex="0" title="${esc(inTitle)}">${dotName(inName, 8, '', heard ? 'green' : 'red')}</span>
@@ -97,7 +97,7 @@ export class CldView {
       const choices: DotChoice[] = [{ value: '', label: 'NO INPUT' }, ...racks.flows
         .filter((f) => !f.id.startsWith('wbs-cld-'))
         .map((f) => ({ value: f.id, label: `${f.label || f.id}${f.channels ? ` (${f.channels})` : ''}`, title: `${f.id} · ${f.rate / 1000} kHz` }))];
-      openDotMenu(src, choices, cld.c.src, (v) => cld.set({ src: v }), undefined, 'CLD input');
+      openDotMenu(src, choices, cld.c.src, (v) => cld.set({ src: v }), undefined, 'M423C input');
       return;
     }
     if (t.closest('[data-cld-enable]')) cld.set({ enable: !cld.c.enable });
@@ -107,7 +107,7 @@ export class CldView {
   private apiOf(el: Element): ApiTarget | null {
     if (!this.el.contains(el)) return null;
     const h = el as HTMLElement;
-    const module = 'CLD Crazy Long Delay', does = 'One input, four outputs 15, 30, 60 and 120 minutes late (MXL flows wbs-cld-15 … -120)';
+    const module = 'M423C Crazy Long Delay', does = 'One input, four outputs 15, 30, 60 and 120 minutes late (MXL flows wbs-cld-15 … -120)';
     if (h.dataset?.cldSrc !== undefined) return { module, does, control: 'INPUT', value: cld.c.src || 'nothing', range: 'an MXL flow id; "" nothing', method: 'POST', path: '/api/cld', body: { src: cld.c.src || '<flow id>' }, read: '/api/cld → .src' };
     if (h.dataset?.cldEnable !== undefined) return { module, does, control: 'ENABLE', value: String(cld.c.enable), range: 'true | false', method: 'POST', path: '/api/cld', body: { enable: !cld.c.enable }, read: '/api/cld → .enable' };
     return null;

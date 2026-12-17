@@ -1,7 +1,7 @@
 {
   "modules": [
     {
-      "model": "CLD",
+      "model": "M423C",
       "name": "Crazy Long Delay",
       "does": "DELAYS OF 15, 30, 60 AND 120 MINUTES",
       "view": "cld",

@@ -103,7 +103,7 @@
           "type": "string"
         },
         "label": {
-          "description": "The name of the output (CLD <min> MIN).",
+          "description": "The name of the output (M423C <min> MIN).",
           "type": "string"
         },
         "live": {
