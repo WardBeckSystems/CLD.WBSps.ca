@@ -1,9 +1,9 @@
-# CLD.WBSps.ca: the M423C Crazy Long Delay (CLD)
+# M423C-CLD.WBSps.ca: the M423C Crazy Long Delay (CLD)
 
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M423C Crazy Long Delay** | DELAYS OF 15, 30, 60 AND 120 MINUTES | [#cld](https://xtm.wbsps.ca/#cld) | new module | [wbs-cld](https://github.com/WardBeckSystems/CLD.WBSps.ca/tree/main/rust/src) |
+| **M423C Crazy Long Delay** | DELAYS OF 15, 30, 60 AND 120 MINUTES | [#cld](https://xtm.wbsps.ca/#cld) | new module | [wbs-cld](https://github.com/WardBeckSystems/M423C-CLD.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 One input, four outputs: the input **15, 30, 60 and 120 minutes** late, with an **ENABLE**.
@@ -142,7 +142,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-cld`](https://github.com/WardBeckSystems/CLD.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-cld`](https://github.com/WardBeckSystems/M423C-CLD.WBSps.ca/tree/main/rust/src)
 
 | Public item | What it does |
 |---|---|
